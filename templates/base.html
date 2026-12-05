@@ -9,38 +9,37 @@
   @font-face { font-family: "Caveat"; src: url("{{ url_for('font', name='Caveat-Regular.ttf') }}"); }
   @font-face { font-family: "Caveat"; font-weight: 700; src: url("{{ url_for('font', name='Caveat-Bold.ttf') }}"); }
   @font-face { font-family: "Neucha"; src: url("{{ url_for('font', name='Neucha-Regular.ttf') }}"); }
-  :root { --paper:#F7F0E1; --grid:#DED2BA; --ink:#3A3330; --soft:#6B605A; --red:#C8402A; --orange:#E8873A; --peach:#F4C08B; }
+  :root { --paper:#FFFFFF; --grid:#E3E3E3; --ink:#262626; --soft:#5E5E5E; --red:#E2412F; --orange:#F7902A; --yellow:#FFD43B; --green:#5DAE4B; --blue:#3D8BD9; }
   * { box-sizing: border-box; }
-  body { margin:0; background: var(--paper); color: var(--ink); font: 17px/1.45 "Neucha", system-ui, sans-serif;
-         background-image: radial-gradient(var(--grid) 1px, transparent 1.2px); background-size: 20px 20px; }
+  body { margin:0; background: var(--paper); color: var(--ink); font: 17px/1.45 "Neucha", system-ui, sans-serif; }
   a { color: var(--red); }
   .wrap { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; }
   header.top { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
   .logo { font-family:"Amatic"; font-size:44px; color:var(--red); text-decoration:none; line-height:1;
-          background: radial-gradient(ellipse at center, rgba(244,192,139,.65) 0%, rgba(244,192,139,0) 70%); padding:4px 14px; }
+          background: linear-gradient(transparent 45%, rgba(255,212,59,.6) 45%, rgba(255,212,59,.6) 85%, transparent 85%); padding:4px 8px; }
   h1, h2 { font-family:"Amatic"; color:var(--red); font-weight:700; margin: 18px 0 8px; }
   h1 { font-size: 46px; } h2 { font-size: 32px; }
   .hand { font-family:"Caveat"; font-size: 21px; }
   .btn { display:inline-block; font: 700 20px "Caveat"; padding: 6px 16px; border: 1.5px solid var(--orange);
-         border-radius: 10px 14px 9px 13px; background: rgba(232,135,58,.12); color: var(--ink); text-decoration:none; cursor:pointer; }
-  .btn:hover { background: rgba(232,135,58,.28); }
+         border-radius: 10px 14px 9px 13px; background: rgba(247,144,42,.12); color: var(--ink); text-decoration:none; cursor:pointer; }
+  .btn:hover { background: rgba(247,144,42,.28); }
   .btn.primary { background: var(--orange); color: #fff; border-color: var(--orange); }
   .btn.primary:hover { background: var(--red); border-color: var(--red); }
   .btn.danger { border-color: var(--red); color: var(--red); background: transparent; }
   .btn.small { font-size: 17px; padding: 2px 10px; }
   .actions { display:flex; gap:10px; flex-wrap:wrap; }
-  .flash { background: rgba(244,192,139,.45); border:1.5px dashed var(--orange); padding:10px 14px; border-radius:10px; margin:14px 0; font-family:"Caveat"; font-size:20px; }
-  .card { background: rgba(255,253,248,.7); border: 1.5px solid var(--grid); border-radius: 14px; padding: 18px 20px; margin: 14px 0; }
+  .flash { background: rgba(255,212,59,.3); border:1.5px dashed var(--orange); padding:10px 14px; border-radius:10px; margin:14px 0; font-family:"Caveat"; font-size:20px; }
+  .card { background: #fff; border: 2px solid var(--ink); border-radius: 14px; padding: 18px 20px; margin: 14px 0; }
   .cat { font-family:"Caveat"; font-weight:700; font-size:24px; color:var(--orange); margin: 22px 0 6px; }
   .recipe-row { display:flex; align-items:center; gap:14px; padding:10px 0; border-bottom: 1px dashed var(--grid); }
   .recipe-row img, .recipe-row .ph { width:56px; height:56px; object-fit:cover; border-radius:6px; border:3px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.15); transform: rotate(-2deg); }
-  .recipe-row .ph { background: rgba(244,192,139,.5); display:flex; align-items:center; justify-content:center; font-size:26px; }
+  .recipe-row .ph { background: rgba(255,212,59,.45); display:flex; align-items:center; justify-content:center; font-size:26px; }
   .recipe-row .name { flex:1; font-size: 19px; }
   .recipe-row .meta { color: var(--soft); font-family:"Caveat"; font-size:18px; }
   label { display:block; font-family:"Caveat"; font-weight:700; font-size:21px; margin: 12px 0 4px; }
   .hint { color: var(--soft); font-size: 14px; font-family: system-ui, sans-serif; }
   input[type=text], textarea, select { width:100%; font: 16px/1.4 system-ui, sans-serif; padding: 9px 11px;
-         border: 1.5px solid var(--grid); border-radius: 10px; background: #FFFDF8; color: var(--ink); }
+         border: 1.5px solid #CFCFCF; border-radius: 10px; background: #fff; color: var(--ink); }
   input:focus, textarea:focus, select:focus { outline: none; border-color: var(--orange); }
   textarea { min-height: 150px; resize: vertical; }
   .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
@@ -48,6 +47,16 @@
   @media (max-width: 640px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
   .empty { text-align:center; padding: 40px 10px; }
   .photo-prev { max-width: 200px; border: 5px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.15); transform: rotate(-2deg); margin: 6px 0; }
+  .tabs { display:flex; gap:8px; margin: 8px 0 -2px; }
+  .tab { font: 700 21px "Caveat"; padding: 6px 18px; border: 2px solid var(--ink); border-bottom: none; border-radius: 12px 12px 0 0; text-decoration:none; color: var(--soft); background:#fafafa; }
+  .tab.active { color: var(--ink); background: #fff; position: relative; top: 2px; }
+  .tabs + .card { margin-top: 0; border-top-left-radius: 0; }
+  .check { display:flex; align-items:center; gap:8px; font: 16px system-ui, sans-serif; margin: 6px 0; cursor:pointer; }
+  .check input { width:18px; height:18px; accent-color: var(--orange); }
+  .pages { color: var(--soft); font: 14px system-ui, sans-serif; }
+  .opt { border: 1.5px dashed #CFCFCF; border-radius: 12px; padding: 12px 16px; margin: 10px 0; }
+  .opt.on { border-color: var(--orange); background: rgba(247,144,42,.06); }
+  .ok { color: var(--green); } .err { color: var(--red); }
   .or { text-align:center; font-family:"Caveat"; font-size:22px; color:var(--soft); margin: 4px 0; }
 </style>
 </head>
@@ -58,6 +67,7 @@
     <nav class="actions">
       <a class="btn" href="{{ url_for('import_recipe') }}">Загрузить рецепт</a>
       <a class="btn" href="{{ url_for('edit') }}">Написать вручную</a>
+      <a class="btn" href="{{ url_for('print_page') }}">Печать</a>
       <a class="btn primary" href="{{ url_for('book_pdf') }}" target="_blank">Книга в PDF</a>
     </nav>
   </header>

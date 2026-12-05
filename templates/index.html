@@ -6,6 +6,7 @@
     <p class="hand">Загрузите первый рецепт — текстом, файлом или фото, — и он появится в книге в едином стиле.</p>
     <div class="actions" style="justify-content:center">
       <a class="btn primary" href="{{ url_for('import_recipe') }}">Загрузить рецепт</a>
+      <a class="btn primary" href="{{ url_for('import_many') }}">Загрузить сразу много</a>
       <a class="btn" href="{{ url_for('edit') }}">Написать вручную</a>
     </div>
   </div>
@@ -14,6 +15,7 @@
     <h1>Рецепты в книге: {{ total }}</h1>
     <div class="actions">
       <a class="btn small" href="{{ url_for('book_pdf', download=1) }}">Скачать PDF</a>
+      <a class="btn small" href="{{ url_for('print_page') }}">Распечатать</a>
       <a class="btn small" href="{{ url_for('settings') }}">Обложка</a>
     </div>
   </div>
@@ -26,6 +28,7 @@
           <a href="{{ url_for('recipe_pdf', rid=r.id) }}" target="_blank">{{ r.title }}</a>
           <div class="meta">{{ [r.servings|servings, r.time]|select|join(" · ") }}</div>
         </div>
+        <a class="btn small" href="{{ url_for('recipe_pdf', rid=r.id) }}" target="_blank" title="Открыть страницы этого рецепта для печати">Печать</a>
         <a class="btn small" href="{{ url_for('edit', rid=r.id) }}">Изменить</a>
         <form method="post" action="{{ url_for('delete', rid=r.id) }}" onsubmit="return confirm('Удалить рецепт «{{ r.title }}»?')">
           <button class="btn small danger" type="submit">Удалить</button>

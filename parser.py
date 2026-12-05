@@ -81,6 +81,7 @@ def parse_recipe_text(text):
     description = []
     notes = []
     loose = []  # строки без явного раздела
+    had_header = False
 
     for raw in lines:
         line = raw.strip()
@@ -101,6 +102,7 @@ def parse_recipe_text(text):
             section = "ingredients"
             continue
         if sec:
+            had_header = True
             section = sec
             line = rest
             if not line:
@@ -123,7 +125,8 @@ def parse_recipe_text(text):
             recipe["steps"].append(NUMBER_RE.sub("", line))
         elif BULLET_RE.match(line) or (len(line) < 50 and QTY_RE.search(line) and not recipe["steps"]):
             recipe["ingredients"].append(BULLET_RE.sub("", line))
-        elif recipe["ingredients"] or recipe["steps"]:
+        elif not had_header and (recipe["ingredients"] or recipe["steps"]):
+            # рецепт без заголовков: обычный текст после списка — это шаги
             recipe["steps"].append(line)
         else:
             description.append(line)
@@ -156,3 +159,71 @@ def guess_category(title, categories):
         if cat in categories and any(w in t for w in words):
             return cat
     return "Другое"
+
+
+SEPARATOR_RE = re.compile(r"^\s*(?:-{3,}|={3,}|\*{3,}|_{3,}|~{3,}|#{3,})\s*$")
+INGREDIENTS_HEADER_RE = re.compile(rf"^\s*[#*]*\s*({SECTION_PATTERNS['ingredients']})\b", re.I)
+
+
+def _looks_like_meta(line):
+    return _meta(line)[0] is not None
+
+
+def split_recipes(text):
+    """Разделить текст с несколькими рецептами на отдельные рецепты.
+
+    Надёжный способ — строка-разделитель «---» (или «===», «***») между
+    рецептами. Если разделителей нет, рецепты ищутся по повторяющимся
+    заголовкам «Ингредиенты»: новый рецепт начинается с абзаца перед ними.
+    """
+    text = (text or "").replace("\r", "")
+    lines = text.split("\n")
+    chunks, cur = [], []
+    for line in lines:
+        if SEPARATOR_RE.match(line):
+            chunks.append(cur)
+            cur = []
+        else:
+            cur.append(line)
+    chunks.append(cur)
+    chunks = [c for c in chunks if any(l.strip() for l in c)]
+    if len(chunks) != 1:
+        return ["\n".join(c).strip() for c in chunks]
+
+    lines = chunks[0]
+    headers = [i for i, l in enumerate(lines)
+               if INGREDIENTS_HEADER_RE.match(l) and len(l.strip()) < 40
+               and not l.strip().lower().startswith("для ")]
+    if len(headers) < 2:
+        return ["\n".join(lines).strip()]
+
+    def block_start(i):
+        # начало абзаца (блока строк без пустых), в котором стоит строка i
+        while i > 0 and lines[i - 1].strip():
+            i -= 1
+        return i
+
+    starts = []
+    for h in headers[1:]:
+        i = h
+        # пропустить пустые строки над заголовком
+        j = i - 1
+        while j >= 0 and not lines[j].strip():
+            j -= 1
+        if j < 0:
+            continue
+        start = block_start(h) if lines[h - 1].strip() else block_start(j)
+        # абзац только из «Порций:/Время:» или описание — подняться ещё на абзац,
+        # чтобы захватить название
+        block = [l for l in lines[start:h] if l.strip()]
+        if block and (all(_looks_like_meta(l) for l in block) or
+                      (len(block[0]) > 60 or block[0].rstrip().endswith("."))):
+            k = start - 1
+            while k >= 0 and not lines[k].strip():
+                k -= 1
+            if k >= 0:
+                start = block_start(k)
+        starts.append(start)
+    bounds = [0] + starts + [len(lines)]
+    parts = ["\n".join(lines[a:b]).strip() for a, b in zip(bounds, bounds[1:])]
+    return [p for p in parts if p]

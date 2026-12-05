@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Добавлено рецептов: {{ added }}</h1>
+<div class="card">
+  {% for r in results %}
+    <div class="recipe-row">
+      {% if r.recipe %}
+        <span class="ok" style="font-size:22px">✓</span>
+        <div class="name">
+          <a href="{{ url_for('recipe_pdf', rid=r.recipe.id) }}" target="_blank">{{ r.recipe.title }}</a>
+          <div class="meta">{{ r.recipe.category }} · из «{{ r.source }}»</div>
+        </div>
+        <a class="btn small" href="{{ url_for('edit', rid=r.recipe.id) }}">Проверить</a>
+      {% else %}
+        <span class="err" style="font-size:22px">✗</span>
+        <div class="name">
+          <span>{{ r.source }}</span>
+          <div class="meta err">{{ r.error }}</div>
+        </div>
+      {% endif %}
+    </div>
+  {% endfor %}
+</div>
+<div class="actions">
+  <a class="btn primary" href="{{ url_for('index') }}">К списку рецептов</a>
+  <a class="btn" href="{{ url_for('import_many') }}">Загрузить ещё</a>
+</div>
+{% endblock %}

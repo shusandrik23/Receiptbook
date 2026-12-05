@@ -1,7 +1,13 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Загрузить рецепт</h1>
-<form class="card" method="post" enctype="multipart/form-data">
+<h1>Загрузить рецепты</h1>
+<div class="tabs">
+  <a class="tab {% if mode == 'one' %}active{% endif %}" href="{{ url_for('import_recipe') }}">Один рецепт</a>
+  <a class="tab {% if mode == 'many' %}active{% endif %}" href="{{ url_for('import_many') }}">Сразу много</a>
+</div>
+
+{% if mode == 'one' %}
+<form class="card" method="post" action="{{ url_for('import_recipe') }}" enctype="multipart/form-data">
   <label for="text">Вставьте текст рецепта</label>
   <textarea id="text" name="text" placeholder="Борщ
 Порций: 6
@@ -20,15 +26,15 @@
 
   <div class="or">— или —</div>
   <label for="textfile">Текстовый файл (.txt)</label>
-  <input type="file" id="textfile" name="textfile" accept=".txt,text/plain">
+  <input type="file" id="textfile" name="textfile" accept=".txt,.md,text/plain">
 
   <div class="or">— или —</div>
   <label for="photo">Фото рецепта</label>
   {% if ai_available %}
     <input type="file" id="photo" name="photo" accept="image/*">
     <p class="hint">Фото страницы из блокнота, книги или скриншот — текст распознаёт Claude.</p>
-    <label class="hint" style="font-family:system-ui;font-weight:400;font-size:15px"><input type="checkbox" name="keep_photo" value="1"> вклеить это фото в рецепт как иллюстрацию</label>
-    <label class="hint" style="font-family:system-ui;font-weight:400;font-size:15px"><input type="checkbox" name="use_ai" value="1"> текст тоже разбирать с помощью Claude (точнее, чем простой разбор)</label>
+    <label class="check"><input type="checkbox" name="keep_photo" value="1"> вклеить это фото в рецепт как иллюстрацию</label>
+    <label class="check"><input type="checkbox" name="use_ai" value="1"> текст тоже разбирать с помощью Claude (точнее простого разбора)</label>
   {% else %}
     <p class="hint">Распознавание фото выключено: установите пакет <code>anthropic</code> и настройте доступ к Claude API (см. README).</p>
   {% endif %}
@@ -36,4 +42,41 @@
     <button class="btn primary" type="submit">Разобрать рецепт</button>
   </div>
 </form>
+
+{% else %}
+<form class="card" method="post" action="{{ url_for('import_many') }}" enctype="multipart/form-data">
+  <label for="files">Файлы с рецептами</label>
+  <input type="file" id="files" name="files" multiple accept=".txt,.md,text/plain{% if ai_available %},image/*{% endif %}">
+  <p class="hint">Выберите сразу несколько файлов (Ctrl/⌘ + клик или выделите мышкой).
+    Каждый .txt может содержать один или несколько рецептов{% if ai_available %}, каждое фото — один рецепт{% endif %}.</p>
+
+  <div class="or">— или / и —</div>
+  <label for="text">Вставьте несколько рецептов подряд</label>
+  <textarea id="text" name="text" style="min-height:220px" placeholder="Блины
+Порций: 4
+Ингредиенты:
+- молоко — 500 мл
+...
+Приготовление:
+1. ...
+
+---
+
+Глинтвейн
+Ингредиенты:
+...">{{ text or "" }}</textarea>
+  <p class="hint">Отделяйте рецепты строкой <b>---</b>. Без разделителя приложение попробует найти границы само — по заголовкам «Ингредиенты».</p>
+
+  {% if ai_available %}
+    <label class="check"><input type="checkbox" name="keep_photo" value="1"> вклеивать загруженные фото в рецепты как иллюстрации</label>
+    <label class="check"><input type="checkbox" name="use_ai" value="1"> текст тоже разбирать с помощью Claude</label>
+  {% else %}
+    <p class="hint">Фото в массовой загрузке распознаются через Claude API — сейчас оно не настроено (см. README). Текстовые файлы работают и без него.</p>
+  {% endif %}
+  <p class="hint">Рецепты сразу сохранятся в книгу — потом любой можно открыть и поправить.</p>
+  <div class="actions" style="margin-top:18px">
+    <button class="btn primary" type="submit" onclick="this.textContent='Загружаю…'">Загрузить всё</button>
+  </div>
+</form>
+{% endif %}
 {% endblock %}

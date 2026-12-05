@@ -4,7 +4,9 @@
 """
 import io
 import os
+import threading
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 from flask import (Flask, abort, flash, redirect, render_template, request,
                    send_file, send_from_directory, url_for)
@@ -12,6 +14,7 @@ from PIL import Image, ImageOps
 
 import cookbook_pdf
 import parser as text_parser
+import printing
 import recognize
 import storage
 
@@ -102,15 +105,39 @@ def edit(rid=None):
     return render_template("edit.html", recipe=existing or {"category": "Основные блюда"}, rid=rid)
 
 
+def _parse_text_recipe(text, use_ai):
+    if use_ai and recognize.available():
+        return recognize.recognize(storage.CATEGORIES, text=text)
+    recipe = text_parser.parse_recipe_text(text)
+    if recipe.get("category") not in storage.CATEGORIES:
+        recipe["category"] = text_parser.guess_category(recipe["title"], storage.CATEGORIES)
+    return recipe
+
+
+def _is_image(filename):
+    return os.path.splitext(filename or "")[1].lower() in ALLOWED_IMAGES
+
+
+def _read_text_file(fs):
+    raw = fs.read()
+    for enc in ("utf-8-sig", "cp1251"):
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("utf-8", errors="replace")
+
+
 @app.route("/recipe/import", methods=["GET", "POST"])
 def import_recipe():
+    """Один рецепт: разобрать и показать форму для проверки перед сохранением."""
     if request.method == "GET":
-        return render_template("import.html")
+        return render_template("import.html", mode="one")
 
     text = request.form.get("text") or ""
     upload = request.files.get("textfile")
     if upload and upload.filename:
-        text = upload.read().decode("utf-8", errors="replace")
+        text = _read_text_file(upload)
 
     photo = request.files.get("photo")
     pending_image = None
@@ -126,25 +153,98 @@ def import_recipe():
                 if not pending_image:
                     storage.remove_image(name)
         elif text.strip():
-            if request.form.get("use_ai") and recognize.available():
-                recipe = recognize.recognize(storage.CATEGORIES, text=text)
-            else:
-                recipe = text_parser.parse_recipe_text(text)
-                if recipe.get("category") not in storage.CATEGORIES:
-                    recipe["category"] = text_parser.guess_category(recipe["title"], storage.CATEGORIES)
+            recipe = _parse_text_recipe(text, request.form.get("use_ai"))
         else:
             flash("Вставьте текст рецепта, загрузите .txt-файл или фото.")
-            return render_template("import.html")
+            return render_template("import.html", mode="one")
     except (ValueError, recognize.RecognizeError) as e:
         if pending_image:
             storage.remove_image(pending_image)
         flash(str(e))
-        return render_template("import.html", text=text)
+        return render_template("import.html", mode="one", text=text)
 
     if pending_image:
         recipe["image"] = pending_image
     flash("Проверьте, всё ли разложилось правильно, и нажмите «Сохранить».")
     return render_template("edit.html", recipe=recipe, rid=None, pending_image=pending_image)
+
+
+@app.route("/recipe/import-many", methods=["GET", "POST"])
+def import_many():
+    """Сразу много рецептов: из текста с разделителями, файлов и фото. Сохраняются сразу."""
+    if request.method == "GET":
+        return render_template("import.html", mode="many")
+
+    use_ai = bool(request.form.get("use_ai"))
+    keep_photo = bool(request.form.get("keep_photo"))
+    texts, photos, results = [], [], []
+
+    if (request.form.get("text") or "").strip():
+        texts += [("вставленный текст", t) for t in text_parser.split_recipes(request.form["text"])]
+    for fs in request.files.getlist("files"):
+        if not fs or not fs.filename:
+            continue
+        if _is_image(fs.filename):
+            try:
+                name, data = _save_image(fs)
+                photos.append((fs.filename, name, data))
+            except ValueError as e:
+                results.append({"source": fs.filename, "error": str(e)})
+        elif fs.filename.lower().endswith((".txt", ".md", ".text")):
+            parts = text_parser.split_recipes(_read_text_file(fs))
+            texts += [(fs.filename, t) for t in parts]
+        else:
+            results.append({"source": fs.filename, "error": "Этот тип файла не поддерживается (нужен .txt или фото)."})
+
+    if not texts and not photos and not results:
+        flash("Вставьте текст с рецептами или выберите файлы.")
+        return render_template("import.html", mode="many")
+
+    def from_text(item):
+        src, text = item
+        return src, None, _parse_text_recipe(text, use_ai)
+
+    def from_photo(item):
+        src, name, data = item
+        try:
+            r = recognize.recognize(storage.CATEGORIES, image_bytes=data, media_type="image/jpeg")
+        except Exception:
+            storage.remove_image(name)
+            raise
+        if keep_photo:
+            r["image"] = name
+        else:
+            storage.remove_image(name)
+        return src, name, r
+
+    jobs = [(from_text, t) for t in texts] + [(from_photo, p) for p in photos]
+    if photos and not recognize.available():
+        for src, name, _ in photos:
+            storage.remove_image(name)
+            results.append({"source": src, "error": "Распознавание фото не настроено (см. README)."})
+        jobs = [(from_text, t) for t in texts]
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = [(item, pool.submit(fn, item)) for fn, item in jobs]
+        for item, fut in futures:
+            src = item[0]
+            try:
+                _, _, recipe = fut.result()
+            except (ValueError, recognize.RecognizeError) as e:
+                results.append({"source": src, "error": str(e)})
+                continue
+            if not (recipe.get("title") or "").strip():
+                results.append({"source": src, "error": "Не удалось найти название рецепта."})
+                continue
+            if not recipe.get("ingredients") and not recipe.get("steps"):
+                results.append({"source": src, "error": f"«{recipe['title']}»: не нашлось ни ингредиентов, ни шагов."})
+                continue
+            recipe.pop("id", None)
+            saved = storage.upsert_recipe(recipe)
+            results.append({"source": src, "recipe": saved})
+
+    added = sum(1 for r in results if r.get("recipe"))
+    return render_template("import_result.html", results=results, added=added)
 
 
 @app.route("/recipe/<rid>/delete", methods=["POST"])
@@ -156,28 +256,88 @@ def delete(rid):
     return redirect(url_for("index"))
 
 
+# --- Книга и печать ---------------------------------------------------------
+
+_book_cache = {"key": None, "value": None}
+_book_lock = threading.Lock()
+
+
+def _book():
+    """Собранная книга (PDF и раскладка страниц); пересобирается при изменениях."""
+    key = (os.path.getmtime(storage.DB_FILE) if os.path.exists(storage.DB_FILE) else 0)
+    with _book_lock:
+        if _book_cache["key"] != key:
+            recipes = storage.list_recipes()
+            _book_cache["value"] = cookbook_pdf.build_book(recipes) + (recipes,)
+            _book_cache["key"] = key
+        return _book_cache["value"]
+
+
+def _send_pdf(data, name, download=False):
+    return send_file(io.BytesIO(data), mimetype="application/pdf",
+                     download_name=f"{name}.pdf", as_attachment=download)
+
+
+@app.route("/book.pdf")
+def book_pdf():
+    if not storage.list_recipes():
+        flash("В книге пока нет рецептов.")
+        return redirect(url_for("index"))
+    data, _, _ = _book()
+    title = storage.get_book().get("title") or "Кулинарная книга"
+    return _send_pdf(data, title, bool(request.args.get("download")))
+
+
 @app.route("/recipe/<rid>.pdf")
 def recipe_pdf(rid):
     r = storage.get_recipe(rid)
     if not r:
         abort(404)
-    data = cookbook_pdf.build_pdf([r], with_cover=False)
-    return send_file(io.BytesIO(data), mimetype="application/pdf",
-                     download_name=f"{r['title'] or 'рецепт'}.pdf",
-                     as_attachment=bool(request.args.get("download")))
+    data, layout, _ = _book()
+    pages = printing.pages_for(layout, False, False, [rid])
+    fmt = request.args.get("fmt", "a5")
+    return _send_pdf(printing.make_print_pdf(data, pages, fmt), r["title"] or "рецепт",
+                     bool(request.args.get("download")))
 
 
-@app.route("/book.pdf")
-def book_pdf():
-    recipes = storage.list_recipes()
-    if not recipes:
+@app.route("/print")
+def print_page():
+    if not storage.list_recipes():
         flash("В книге пока нет рецептов.")
         return redirect(url_for("index"))
-    data = cookbook_pdf.build_pdf(recipes)
+    _, layout, recipes = _book()
+    groups = {}
+    for r in recipes:
+        groups.setdefault(r.get("category") or "Другое", []).append(r)
+    return render_template("print.html", layout=layout, groups=groups, formats=printing.FORMATS,
+                           selected=request.args.getlist("id"))
+
+
+@app.route("/print.pdf")
+def print_pdf():
+    data, layout, recipes = _book()
+    mode = request.args.get("mode", "all")
+    fmt = request.args.get("fmt", "a5")
+    if fmt not in printing.FORMATS:
+        fmt = "a5"
+    if mode == "pages":
+        try:
+            pages = printing.parse_ranges(request.args.get("pages"), layout["total"])
+        except printing.PageRangeError as e:
+            flash(str(e))
+            return redirect(url_for("print_page"))
+    elif mode == "recipes":
+        ids = request.args.getlist("id")
+        pages = printing.pages_for(layout, bool(request.args.get("cover")),
+                                   bool(request.args.get("toc")), [r["id"] for r in recipes if r["id"] in ids])
+        if not pages:
+            flash("Отметьте хотя бы один рецепт.")
+            return redirect(url_for("print_page"))
+    else:
+        pages = list(range(1, layout["total"] + 1))
     title = storage.get_book().get("title") or "Кулинарная книга"
-    return send_file(io.BytesIO(data), mimetype="application/pdf",
-                     download_name=f"{title}.pdf",
-                     as_attachment=bool(request.args.get("download")))
+    return _send_pdf(printing.make_print_pdf(data, pages, fmt), f"{title} — печать",
+                     bool(request.args.get("download")))
 
 
 @app.route("/settings", methods=["GET", "POST"])
