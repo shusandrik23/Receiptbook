@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Обложка книги</h1>
+<form class="card" method="post">
+  <label for="title">Название книги</label>
+  <input type="text" id="title" name="title" value="{{ book.title or '' }}">
+  <label for="subtitle">Подзаголовок</label>
+  <input type="text" id="subtitle" name="subtitle" value="{{ book.subtitle or '' }}">
+  <label for="author">Автор</label>
+  <input type="text" id="author" name="author" value="{{ book.author or '' }}">
+  <div class="actions" style="margin-top:18px">
+    <button class="btn primary" type="submit">Сохранить</button>
+    <a class="btn" href="{{ url_for('index') }}">Отмена</a>
+  </div>
+</form>
+{% endblock %}

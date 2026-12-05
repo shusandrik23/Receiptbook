@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{% if rid %}Редактирование{% else %}Новый рецепт{% endif %}</h1>
+<form class="card" method="post" enctype="multipart/form-data" action="{{ url_for('edit', rid=rid) if rid else url_for('edit') }}">
+  {% if pending_image %}<input type="hidden" name="pending_image" value="{{ pending_image }}">{% endif %}
+  <label for="title">Название</label>
+  <input type="text" id="title" name="title" value="{{ recipe.title or '' }}" required>
+
+  <div class="grid3">
+    <div>
+      <label for="category">Раздел книги</label>
+      <select id="category" name="category">
+        {% for c in categories %}<option {% if c == recipe.category %}selected{% endif %}>{{ c }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="servings">Порций</label>
+      <input type="text" id="servings" name="servings" value="{{ recipe.servings or '' }}" placeholder="4">
+    </div>
+    <div>
+      <label for="time">Время</label>
+      <input type="text" id="time" name="time" value="{{ recipe.time or '' }}" placeholder="40 мин">
+    </div>
+  </div>
+
+  <label for="description">Пара слов о блюде <span class="hint">(необязательно)</span></label>
+  <input type="text" id="description" name="description" value="{{ recipe.description or '' }}">
+
+  <div class="grid2">
+    <div>
+      <label for="ingredients">Ингредиенты</label>
+      <textarea id="ingredients" name="ingredients" rows="10">{{ (recipe.ingredients or [])|join('\n') }}</textarea>
+      <p class="hint">По одному в строке: «мука — 200 г». Подзаголовок группы: «## Для теста».</p>
+    </div>
+    <div>
+      <label for="steps">Приготовление</label>
+      <textarea id="steps" name="steps" rows="10">{{ (recipe.steps or [])|join('\n') }}</textarea>
+      <p class="hint">Каждый шаг с новой строки, номера проставятся сами.</p>
+    </div>
+  </div>
+
+  <label for="notes">Совет <span class="hint">(подача, хранение, хитрости)</span></label>
+  <textarea id="notes" name="notes" style="min-height:70px">{{ recipe.notes or '' }}</textarea>
+
+  <label for="source">Источник <span class="hint">(необязательно: бабушка, сайт, книга)</span></label>
+  <input type="text" id="source" name="source" value="{{ recipe.source or '' }}">
+
+  <label for="photo">Фото блюда</label>
+  {% if recipe.image %}
+    <img class="photo-prev" src="{{ url_for('image', name=recipe.image) }}" alt=""><br>
+    <label class="hint" style="font-family:system-ui;font-weight:400;font-size:15px"><input type="checkbox" name="remove_photo" value="1"> убрать фото</label>
+  {% endif %}
+  <input type="file" id="photo" name="photo" accept="image/*">
+  <p class="hint">Без фото в книге будет рисованная иллюстрация по разделу.</p>
+
+  <div class="actions" style="margin-top:18px">
+    <button class="btn primary" type="submit">Сохранить в книгу</button>
+    <a class="btn" href="{{ url_for('index') }}">Отмена</a>
+  </div>
+</form>
+{% endblock %}

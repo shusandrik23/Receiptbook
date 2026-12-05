@@ -1,0 +1,5 @@
+flask>=3.0
+reportlab>=4.0
+pillow>=10.0
+# необязательно — распознавание рецептов с фото через Claude API
+anthropic>=2.17

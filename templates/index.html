@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block content %}
+{% if total == 0 %}
+  <div class="card empty">
+    <h1>Книга пока пустая</h1>
+    <p class="hand">Загрузите первый рецепт — текстом, файлом или фото, — и он появится в книге в едином стиле.</p>
+    <div class="actions" style="justify-content:center">
+      <a class="btn primary" href="{{ url_for('import_recipe') }}">Загрузить рецепт</a>
+      <a class="btn" href="{{ url_for('edit') }}">Написать вручную</a>
+    </div>
+  </div>
+{% else %}
+  <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px">
+    <h1>Рецепты в книге: {{ total }}</h1>
+    <div class="actions">
+      <a class="btn small" href="{{ url_for('book_pdf', download=1) }}">Скачать PDF</a>
+      <a class="btn small" href="{{ url_for('settings') }}">Обложка</a>
+    </div>
+  </div>
+  {% for cat, items in groups.items() %}
+    <div class="cat">{{ cat }}</div>
+    {% for r in items %}
+      <div class="recipe-row">
+        {% if r.image %}<img src="{{ url_for('image', name=r.image) }}" alt="">{% else %}<div class="ph">🍽</div>{% endif %}
+        <div class="name">
+          <a href="{{ url_for('recipe_pdf', rid=r.id) }}" target="_blank">{{ r.title }}</a>
+          <div class="meta">{{ [r.servings|servings, r.time]|select|join(" · ") }}</div>
+        </div>
+        <a class="btn small" href="{{ url_for('edit', rid=r.id) }}">Изменить</a>
+        <form method="post" action="{{ url_for('delete', rid=r.id) }}" onsubmit="return confirm('Удалить рецепт «{{ r.title }}»?')">
+          <button class="btn small danger" type="submit">Удалить</button>
+        </form>
+      </div>
+    {% endfor %}
+  {% endfor %}
+{% endif %}
+{% endblock %}

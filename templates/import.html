@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Загрузить рецепт</h1>
+<form class="card" method="post" enctype="multipart/form-data">
+  <label for="text">Вставьте текст рецепта</label>
+  <textarea id="text" name="text" placeholder="Борщ
+Порций: 6
+Время: 2 часа
+
+Ингредиенты:
+- свёкла — 2 шт.
+- капуста — 300 г
+
+Приготовление:
+1. Сварить бульон.
+2. ...
+
+Совет: подавать со сметаной.">{{ text or "" }}</textarea>
+  <p class="hint">Можно вставить рецепт откуда угодно — с сайта, из заметок, из переписки. Приложение само разложит его на название, ингредиенты и шаги, а вы проверите результат перед сохранением.</p>
+
+  <div class="or">— или —</div>
+  <label for="textfile">Текстовый файл (.txt)</label>
+  <input type="file" id="textfile" name="textfile" accept=".txt,text/plain">
+
+  <div class="or">— или —</div>
+  <label for="photo">Фото рецепта</label>
+  {% if ai_available %}
+    <input type="file" id="photo" name="photo" accept="image/*">
+    <p class="hint">Фото страницы из блокнота, книги или скриншот — текст распознаёт Claude.</p>
+    <label class="hint" style="font-family:system-ui;font-weight:400;font-size:15px"><input type="checkbox" name="keep_photo" value="1"> вклеить это фото в рецепт как иллюстрацию</label>
+    <label class="hint" style="font-family:system-ui;font-weight:400;font-size:15px"><input type="checkbox" name="use_ai" value="1"> текст тоже разбирать с помощью Claude (точнее, чем простой разбор)</label>
+  {% else %}
+    <p class="hint">Распознавание фото выключено: установите пакет <code>anthropic</code> и настройте доступ к Claude API (см. README).</p>
+  {% endif %}
+  <div class="actions" style="margin-top:18px">
+    <button class="btn primary" type="submit">Разобрать рецепт</button>
+  </div>
+</form>
+{% endblock %}
