@@ -57,13 +57,18 @@ def _recipe_from_form(form, existing=None):
         r[key] = (form.get(key) or "").strip()
     r["ingredients"] = _lines(form.get("ingredients"))
     r["steps"] = [text_parser.NUMBER_RE.sub("", s) for s in _lines(form.get("steps"))]
+    r["tags"] = storage.normalize_tags(form.get("tags"))
     return r
 
 
 @app.context_processor
 def _globals():
     return {"book": storage.get_book(), "categories": storage.CATEGORIES,
-            "ai_available": recognize.available()}
+            "ai_available": recognize.available(), "all_tags": storage.all_tags()}
+
+
+def _known_tags():
+    return [t for t, _ in storage.all_tags()]
 
 
 app.jinja_env.filters["servings"] = cookbook_pdf._servings_label
@@ -71,11 +76,14 @@ app.jinja_env.filters["servings"] = cookbook_pdf._servings_label
 
 @app.route("/")
 def index():
-    recipes = storage.list_recipes()
+    all_recipes = storage.list_recipes()
+    active = request.args.getlist("tag")
+    recipes = [r for r in all_recipes if all(t in (r.get("tags") or []) for t in active)]
     groups = {}
     for r in recipes:
         groups.setdefault(r.get("category") or "Другое", []).append(r)
-    return render_template("index.html", groups=groups, total=len(recipes))
+    return render_template("index.html", groups=groups, total=len(all_recipes),
+                           shown=len(recipes), active_tags=active)
 
 
 @app.route("/recipe/new", methods=["GET", "POST"])
@@ -107,7 +115,7 @@ def edit(rid=None):
 
 def _parse_text_recipe(text, use_ai):
     if use_ai and recognize.available():
-        return recognize.recognize(storage.CATEGORIES, text=text)
+        return recognize.recognize(storage.CATEGORIES, text=text, known_tags=_known_tags())
     recipe = text_parser.parse_recipe_text(text)
     if recipe.get("category") not in storage.CATEGORIES:
         recipe["category"] = text_parser.guess_category(recipe["title"], storage.CATEGORIES)
@@ -148,7 +156,8 @@ def import_recipe():
                 pending_image = name
             try:
                 recipe = recognize.recognize(storage.CATEGORIES, image_bytes=data,
-                                             media_type="image/jpeg", text=text or None)
+                                             media_type="image/jpeg", text=text or None,
+                                             known_tags=_known_tags())
             finally:
                 if not pending_image:
                     storage.remove_image(name)
@@ -177,6 +186,8 @@ def import_many():
 
     use_ai = bool(request.form.get("use_ai"))
     keep_photo = bool(request.form.get("keep_photo"))
+    extra_tags = storage.normalize_tags(request.form.get("tags"))
+    known = _known_tags()
     texts, photos, results = [], [], []
 
     if (request.form.get("text") or "").strip():
@@ -207,7 +218,8 @@ def import_many():
     def from_photo(item):
         src, name, data = item
         try:
-            r = recognize.recognize(storage.CATEGORIES, image_bytes=data, media_type="image/jpeg")
+            r = recognize.recognize(storage.CATEGORIES, image_bytes=data, media_type="image/jpeg",
+                                    known_tags=known)
         except Exception:
             storage.remove_image(name)
             raise
@@ -240,6 +252,7 @@ def import_many():
                 results.append({"source": src, "error": f"«{recipe['title']}»: не нашлось ни ингредиентов, ни шагов."})
                 continue
             recipe.pop("id", None)
+            recipe["tags"] = storage.normalize_tags(list(recipe.get("tags") or []) + extra_tags)
             saved = storage.upsert_recipe(recipe)
             results.append({"source": src, "recipe": saved})
 
@@ -309,8 +322,11 @@ def print_page():
     groups = {}
     for r in recipes:
         groups.setdefault(r.get("category") or "Другое", []).append(r)
+    selected = request.args.getlist("id")
+    for t in request.args.getlist("tag"):
+        selected += [r["id"] for r in recipes if t in (r.get("tags") or [])]
     return render_template("print.html", layout=layout, groups=groups, formats=printing.FORMATS,
-                           selected=request.args.getlist("id"))
+                           selected=selected)
 
 
 @app.route("/print.pdf")
@@ -329,7 +345,8 @@ def print_pdf():
     elif mode == "recipes":
         ids = request.args.getlist("id")
         pages = printing.pages_for(layout, bool(request.args.get("cover")),
-                                   bool(request.args.get("toc")), [r["id"] for r in recipes if r["id"] in ids])
+                                   bool(request.args.get("toc")), [r["id"] for r in recipes if r["id"] in ids],
+                                   include_index=bool(request.args.get("index")))
         if not pages:
             flash("Отметьте хотя бы один рецепт.")
             return redirect(url_for("print_page"))

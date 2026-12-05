@@ -491,6 +491,53 @@ class RecipeTitle(Flowable):
             x += tw + 8
 
 
+TAG_COLORS = [BLUE, GREEN, PINK, ORANGE]
+
+
+class Hashtags(Flowable):
+    """Хэштеги рецепта, подчёркнутые маркером; переносятся на новую строку."""
+
+    FONT, SIZE, GAP, LINE_H = "HandBold", 13.5, 10, 17
+
+    def __init__(self, tags, seed):
+        super().__init__()
+        self.tags = ["#" + t for t in tags]
+        self.seed = seed
+
+    def _layout(self, aw):
+        rows, x, row = [], 0, []
+        for t in self.tags:
+            w = pdfmetrics.stringWidth(t, self.FONT, self.SIZE)
+            if row and x + w > aw:
+                rows.append(row)
+                row, x = [], 0
+            row.append((t, x, w))
+            x += w + self.GAP
+        if row:
+            rows.append(row)
+        return rows
+
+    def wrap(self, aw, ah):
+        self.width = aw
+        self.rows = self._layout(aw)
+        self.height = len(self.rows) * self.LINE_H
+        return aw, self.height
+
+    def draw(self):
+        c, rnd = self.canv, _rng(self.seed)
+        y = self.height - self.LINE_H + 4
+        i = 0
+        for row in self.rows:
+            for t, x, w in row:
+                col = TAG_COLORS[(i + len(self.seed)) % len(TAG_COLORS)]
+                highlighter(c, x - 1, x + w + 1, y + 1.5, 5, rnd, color=col, alpha=0.35)
+                c.setFillColor(INK)
+                c.setFont(self.FONT, self.SIZE)
+                c.drawString(x, y, t)
+                i += 1
+            y -= self.LINE_H
+
+
 class Bulleted(Flowable):
     """Абзац с рисованным маркером слева: кружок-чекбокс или номер шага."""
 
@@ -824,6 +871,27 @@ def _toc_flowables(recipes, pages, width, registry):
     return out
 
 
+def _tag_index_flowables(recipes, pages, width, registry):
+    """Указатель по тегам: тег → рецепты с номерами страниц."""
+    by_tag = {}
+    for r in recipes:
+        for t in r.get("tags") or []:
+            by_tag.setdefault(t, []).append(r)
+    if not by_tag:
+        return []
+    out = [PageBreak(), Marker("__index__", None, registry),
+           SectionHeading("Указатель по тегам", "tag-index", size=34, mark=BLUE), Spacer(1, 8)]
+    style_tag = ParagraphStyle("ti", fontName="HandBold", fontSize=17, leading=20, textColor=BLUE, spaceBefore=6)
+    for i, t in enumerate(sorted(by_tag)):
+        style = ParagraphStyle(f"ti{i}", parent=style_tag, textColor=TAG_COLORS[i % len(TAG_COLORS)])
+        block = [Paragraph("#" + _clean(t), style)]
+        block += [TocLine(r.get("title") or "Без названия", pages.get(r["id"], 0), width)
+                  for r in sorted(by_tag[t], key=lambda r: (r.get("title") or "").lower())]
+        out.append(KeepTogether(block[:3]))
+        out += block[3:]
+    return out
+
+
 def _recipe_flowables(r, styles, width, registry):
     seed = r["id"]
     cat = r.get("category") or "Другое"
@@ -831,6 +899,8 @@ def _recipe_flowables(r, styles, width, registry):
     flow = [Marker(r["id"], cat, registry), RecipeTitle(r.get("title") or "Без названия", tags, seed, width)]
     if tags:
         flow.append(Spacer(1, 6))
+    if r.get("tags"):
+        flow += [Hashtags(r["tags"], seed), Spacer(1, 6)]
     if r.get("description"):
         flow += [Paragraph(_clean(r["description"]), styles["desc"]), Spacer(1, 6)]
 
@@ -903,12 +973,17 @@ def build_book(recipes, book=None):
         for r in recipes:
             story.append(PageBreak())
             story += _recipe_flowables(r, styles, width, registry)
+        story += _tag_index_flowables(recipes, pages, width, registry)
         doc.build(story)
         pages = registry
         data = buf.getvalue()
         total = doc.page
-    layout = {"total": total, "cover": (1, 1), "recipes": {}}
-    starts = [registry["__toc__"]] + [registry[r["id"]] for r in recipes] + [total + 1]
+    layout = {"total": total, "cover": (1, 1), "recipes": {}, "index": None}
+    end = total + 1
+    if "__index__" in registry:
+        layout["index"] = (registry["__index__"], total)
+        end = registry["__index__"]
+    starts = [registry["__toc__"]] + [registry[r["id"]] for r in recipes] + [end]
     layout["toc"] = (starts[0], starts[1] - 1 if recipes else total)
     for i, r in enumerate(recipes):
         layout["recipes"][r["id"]] = (starts[i + 1], starts[i + 2] - 1)

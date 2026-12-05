@@ -21,9 +21,10 @@ SCHEMA = {
         "ingredients": {"type": "array", "items": {"type": "string"}},
         "steps": {"type": "array", "items": {"type": "string"}},
         "notes": {"type": "string"},
+        "tags": {"type": "array", "items": {"type": "string"}},
     },
     "required": ["title", "category", "servings", "time", "description",
-                 "ingredients", "steps", "notes"],
+                 "ingredients", "steps", "notes", "tags"],
     "additionalProperties": False,
 }
 
@@ -41,6 +42,11 @@ PROMPT = """Перед тобой рецепт (фото страницы, ск�
   группы с префиксом «## », например «## Для теста».
 - steps — шаги приготовления, каждый шаг отдельной строкой, без номеров.
 - notes — советы, подача, хранение; иначе пусто.
+- tags — 2–5 коротких тегов строчными буквами для поиска по книге: теги из
+  источника, если они есть, плюс очевидные по рецепту (например «быстро»,
+  «постное», «вегетарианское», «праздничное», «детям», «на скорую руку»,
+  основной продукт — «курица», «творог»). Уже используемые в книге теги
+  предпочтительнее новых: {known_tags}.
 Ничего не придумывай сверх источника, только исправь явные опечатки."""
 
 
@@ -56,7 +62,7 @@ def available():
     return True
 
 
-def recognize(categories, image_bytes=None, media_type=None, text=None):
+def recognize(categories, image_bytes=None, media_type=None, text=None, known_tags=()):
     try:
         import anthropic
     except ImportError as e:
@@ -74,7 +80,8 @@ def recognize(categories, image_bytes=None, media_type=None, text=None):
         })
     if text:
         content.append({"type": "text", "text": "Текст рецепта:\n\n" + text})
-    content.append({"type": "text", "text": PROMPT.format(categories=", ".join(categories))})
+    content.append({"type": "text", "text": PROMPT.format(categories=", ".join(categories),
+                                                      known_tags=", ".join(known_tags) or "пока нет")})
 
     client = anthropic.Anthropic()
     try:

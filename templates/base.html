@@ -57,6 +57,17 @@
   .opt { border: 1.5px dashed #CFCFCF; border-radius: 12px; padding: 12px 16px; margin: 10px 0; }
   .opt.on { border-color: var(--orange); background: rgba(247,144,42,.06); }
   .ok { color: var(--green); } .err { color: var(--red); }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin: 6px 0; }
+  .chip { font: 700 17px "Caveat"; padding: 0 10px; border-radius: 12px; text-decoration:none; color: var(--ink);
+          background: rgba(61,139,217,.14); border: 1.5px solid rgba(61,139,217,.5); cursor:pointer; white-space:nowrap; }
+  .chip:nth-child(4n+2) { background: rgba(93,174,75,.14); border-color: rgba(93,174,75,.55); }
+  .chip:nth-child(4n+3) { background: rgba(240,104,142,.14); border-color: rgba(240,104,142,.55); }
+  .chip:nth-child(4n+4) { background: rgba(247,144,42,.14); border-color: rgba(247,144,42,.55); }
+  .chip.active { background: var(--ink); color:#fff; border-color: var(--ink); }
+  .chip small { color: var(--soft); font-weight: 400; }
+  .chip.active small { color: #ddd; }
+  .row-tags { display:inline-flex; flex-wrap:wrap; gap:4px; margin-left: 4px; }
+  .row-tags .chip { font-size: 15px; padding: 0 7px; }
   .or { text-align:center; font-family:"Caveat"; font-size:22px; color:var(--soft); margin: 4px 0; }
 </style>
 </head>

@@ -79,7 +79,7 @@ def make_print_pdf(data, pages, fmt="a5"):
     return out.getvalue()
 
 
-def pages_for(layout, include_cover, include_toc, recipe_ids):
+def pages_for(layout, include_cover, include_toc, recipe_ids, include_index=False):
     pages = []
     if include_cover:
         pages.append(1)
@@ -90,4 +90,7 @@ def pages_for(layout, include_cover, include_toc, recipe_ids):
         if rid in layout["recipes"]:
             a, b = layout["recipes"][rid]
             pages.extend(range(a, b + 1))
+    if include_index and layout.get("index"):
+        a, b = layout["index"]
+        pages.extend(range(a, b + 1))
     return pages

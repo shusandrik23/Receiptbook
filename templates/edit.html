@@ -23,6 +23,23 @@
     </div>
   </div>
 
+  <label for="tags">Теги</label>
+  <input type="text" id="tags" name="tags" value="{{ (recipe.tags or [])|join(', ') }}" placeholder="быстро, постное, праздничное">
+  <p class="hint">Через запятую. По тегам можно искать рецепты, печатать подборки, а в конце книги будет указатель.</p>
+  {% if all_tags %}
+    <div class="chips">
+      {% for t, n in all_tags %}<span class="chip" onclick="addTag('{{ t|e }}')">#{{ t }}</span>{% endfor %}
+    </div>
+  {% endif %}
+  <script>
+    function addTag(t) {
+      const el = document.getElementById('tags');
+      const list = el.value.split(/[,;]+/).map(s => s.trim().replace(/^#/, '')).filter(Boolean);
+      if (!list.map(s => s.toLowerCase()).includes(t)) list.push(t);
+      el.value = list.join(', ');
+    }
+  </script>
+
   <label for="description">Пара слов о блюде <span class="hint">(необязательно)</span></label>
   <input type="text" id="description" name="description" value="{{ recipe.description or '' }}">
 

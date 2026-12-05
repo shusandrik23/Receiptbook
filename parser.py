@@ -31,6 +31,7 @@ META_PATTERNS = {
     "time": r"(?:время(?: приготовления)?|готовить)\s*[:\-—]\s*(.+)",
     "category": r"(?:категория|раздел)\s*[:\-—]\s*(.+)",
     "source": r"(?:источник|автор)\s*[:\-—]\s*(.+)",
+    "tags": r"(?:теги|тэги|метки|хэштеги|хештеги|tags)\s*[:\-—]\s*(.+)",
 }
 BULLET_RE = re.compile(r"^\s*(?:[-–—•*·▪]|•)\s*")
 NUMBER_RE = re.compile(r"^\s*(?:шаг\s*)?\d+\s*[.)\-:]\s*", re.I)
@@ -64,6 +65,19 @@ def _meta(line):
     return None, None
 
 
+def _split_tags(value):
+    parts = re.split(r"[,;#]+", value or "")
+    out = []
+    for t in parts:
+        t = " ".join(t.strip().split()).lower()
+        if t and t not in out:
+            out.append(t)
+    return out
+
+
+HASHTAG_LINE_RE = re.compile(r"^\s*(#[\w-]+\s*)+$")
+
+
 def parse_recipe_text(text):
     lines = [l.rstrip() for l in (text or "").replace("\r", "").split("\n")]
     recipe = {
@@ -76,6 +90,7 @@ def parse_recipe_text(text):
         "steps": [],
         "notes": "",
         "source": "",
+        "tags": "",
     }
     section = None
     description = []
@@ -89,6 +104,10 @@ def parse_recipe_text(text):
             continue
         if not recipe["title"]:
             recipe["title"] = line.strip("#* ").rstrip(":")
+            continue
+
+        if HASHTAG_LINE_RE.match(line):
+            recipe["tags"] = ", ".join(filter(None, [recipe["tags"], line.replace("#", ",")]))
             continue
 
         name, value = _meta(line)
@@ -132,6 +151,7 @@ def parse_recipe_text(text):
             description.append(line)
 
     recipe["description"] = " ".join(description)
+    recipe["tags"] = _split_tags(recipe["tags"])
     recipe["notes"] = "\n".join(notes)
     if recipe["notes"]:
         recipe["notes"] = recipe["notes"][0].upper() + recipe["notes"][1:]

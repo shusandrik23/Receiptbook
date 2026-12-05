@@ -2,7 +2,7 @@
 {% block content %}
 <h1>Печать</h1>
 <form class="card" method="get" action="{{ url_for('print_pdf') }}" target="_blank" id="pf">
-  <p class="hint">В книге {{ layout.total }} стр.: обложка — 1, содержание — {{ layout.toc[0] }}{% if layout.toc[1] > layout.toc[0] %}–{{ layout.toc[1] }}{% endif %}, дальше рецепты. Номера совпадают с теми, что напечатаны внизу страниц, — удобно допечатать или заменить страницу в уже распечатанной книге.</p>
+  <p class="hint">В книге {{ layout.total }} стр.: обложка — 1, содержание — {{ layout.toc[0] }}{% if layout.toc[1] > layout.toc[0] %}–{{ layout.toc[1] }}{% endif %}, дальше рецепты{% if layout.index %}, в конце указатель по тегам — {{ layout.index[0] }}{% if layout.index[1] > layout.index[0] %}–{{ layout.index[1] }}{% endif %}{% endif %}. Номера совпадают с теми, что напечатаны внизу страниц, — удобно допечатать или заменить страницу в уже распечатанной книге.</p>
 
   <div class="opt" data-mode="all">
     <label class="check"><input type="radio" name="mode" value="all" {% if not selected %}checked{% endif %}> <b>Вся книга</b>&nbsp;<span class="pages">— {{ layout.total }} стр.</span></label>
@@ -13,6 +13,15 @@
     <div style="margin-left:26px">
       <label class="check"><input type="checkbox" name="cover" value="1"> обложка <span class="pages">(стр. 1)</span></label>
       <label class="check"><input type="checkbox" name="toc" value="1"> содержание <span class="pages">(стр. {{ layout.toc[0] }}{% if layout.toc[1] > layout.toc[0] %}–{{ layout.toc[1] }}{% endif %})</span></label>
+      {% if layout.index %}
+      <label class="check"><input type="checkbox" name="index" value="1"> указатель по тегам <span class="pages">(стр. {{ layout.index[0] }}{% if layout.index[1] > layout.index[0] %}–{{ layout.index[1] }}{% endif %})</span></label>
+      {% endif %}
+      {% if all_tags %}
+        <p class="hint" style="margin:10px 0 0">Отметить рецепты с тегом:</p>
+        <div class="chips">
+          {% for t, n in all_tags %}<span class="chip" onclick="byTag('{{ t|e }}')">#{{ t }} <small>{{ n }}</small></span>{% endfor %}
+        </div>
+      {% endif %}
       <div class="actions" style="margin:8px 0">
         <button type="button" class="btn small" onclick="toggleAll(true)">Отметить все</button>
         <button type="button" class="btn small" onclick="toggleAll(false)">Снять все</button>
@@ -21,7 +30,7 @@
         <div class="cat" style="font-size:20px;margin:10px 0 2px">{{ cat }}</div>
         {% for r in items %}
           {% set pg = layout.recipes[r.id] %}
-          <label class="check"><input type="checkbox" class="rc" name="id" value="{{ r.id }}" {% if r.id in selected %}checked{% endif %}>
+          <label class="check"><input type="checkbox" class="rc" name="id" value="{{ r.id }}" data-tags="{{ (r.tags or [])|join('|') }}" {% if r.id in selected %}checked{% endif %}>
             {{ r.title }} <span class="pages">— стр. {{ pg[0] }}{% if pg[1] > pg[0] %}–{{ pg[1] }}{% endif %}</span></label>
         {% endfor %}
       {% endfor %}
@@ -52,6 +61,10 @@
   function pick(mode) { document.querySelector('input[name=mode][value=' + mode + ']').checked = true; mark(); }
   function mark() {
     document.querySelectorAll('.opt').forEach(o => o.classList.toggle('on', o.querySelector('input[name=mode]').checked));
+  }
+  function byTag(t) {
+    document.querySelectorAll('.rc').forEach(c => { if (c.dataset.tags.split('|').includes(t)) c.checked = true; });
+    pick('recipes');
   }
   function toggleAll(v) { document.querySelectorAll('.rc').forEach(c => c.checked = v); pick('recipes'); }
   document.querySelectorAll('.opt').forEach(o => o.addEventListener('change', e => {

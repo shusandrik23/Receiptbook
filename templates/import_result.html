@@ -8,7 +8,8 @@
         <span class="ok" style="font-size:22px">✓</span>
         <div class="name">
           <a href="{{ url_for('recipe_pdf', rid=r.recipe.id) }}" target="_blank">{{ r.recipe.title }}</a>
-          <div class="meta">{{ r.recipe.category }} · из «{{ r.source }}»</div>
+          <div class="meta">{{ r.recipe.category }} · из «{{ r.source }}»
+            {% if r.recipe.tags %}<span class="row-tags">{% for t in r.recipe.tags %}<span class="chip">#{{ t }}</span>{% endfor %}</span>{% endif %}</div>
         </div>
         <a class="btn small" href="{{ url_for('edit', rid=r.recipe.id) }}">Проверить</a>
       {% else %}

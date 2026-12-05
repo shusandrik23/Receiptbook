@@ -1,6 +1,7 @@
 """Хранение рецептов в JSON-файле и фото в папке data/images."""
 import json
 import os
+import re
 import threading
 import uuid
 
@@ -30,6 +31,31 @@ CATEGORIES = [
     "Соусы и заготовки",
     "Другое",
 ]
+
+
+def normalize_tags(value):
+    """«#Быстро, постное; Праздник» → ['быстро', 'постное', 'праздник']."""
+    if not value:
+        return []
+    if isinstance(value, str):
+        parts = re.split(r"[,;#\n]+", value)
+    else:
+        parts = value
+    out = []
+    for t in parts:
+        t = " ".join(str(t).strip().strip("#").split()).lower()
+        if t and t not in out:
+            out.append(t[:40])
+    return out
+
+
+def all_tags():
+    """Все теги книги с количеством рецептов, по алфавиту."""
+    counts = {}
+    for r in _load()["recipes"]:
+        for t in r.get("tags") or []:
+            counts[t] = counts.get(t, 0) + 1
+    return sorted(counts.items())
 
 
 def _ensure():
@@ -84,6 +110,7 @@ def get_recipe(rid):
 
 
 def upsert_recipe(recipe):
+    recipe["tags"] = normalize_tags(recipe.get("tags"))
     with _lock:
         data = _load()
         if not recipe.get("id"):
