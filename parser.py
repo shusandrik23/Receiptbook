@@ -58,7 +58,7 @@ def _meta(line):
     clean = line.strip()
     for name, pat in META_PATTERNS.items():
         m = re.match(rf"^{pat}$", clean, re.I)
-        if m and len(clean) < 60:
+        if m and (len(clean) < 60 or name == "tags"):
             if name == "servings" and not re.search(r"\d", m.group(1)):
                 continue
             return name, m.group(1).strip().rstrip(".")
@@ -76,6 +76,63 @@ def _split_tags(value):
 
 
 HASHTAG_LINE_RE = re.compile(r"^\s*(#[\w-]+\s*)+$")
+
+
+ING_COLON_RE = re.compile(r"^([^:—–]{1,45}?)\s*:\s*(.+)$")
+QTY_START_RE = re.compile(r"^(\d|[½¼¾⅓⅔~≈]|около|щепот|по вкусу|пакет|пучок|стакан|горст|немного|\d)", re.I)
+
+
+def normalize_ingredient(line):
+    """Единый вид строки ингредиента: «Тёплое молоко: 250 г» → «тёплое молоко — 250 г»."""
+    line = " ".join(line.split()).rstrip(";,")
+    # точка в конце строки лишняя, если это не сокращение («шт.», «ч. л.»)
+    if line.endswith(".") and not re.search(r"(шт|ст|ч\. ?л|ст\. ?л|уп|пак|см|мин|ок)\.$", line):
+        line = line[:-1]
+    m = ING_COLON_RE.match(line)
+    if m and QTY_START_RE.match(m.group(2)):
+        line = f"{m.group(1)} — {m.group(2)}"
+    # строчная первая буква, если это обычное слово (не аббревиатура и не латиница)
+    if len(line) > 1 and ("А" <= line[0] <= "Я" or line[0] == "Ё"):
+        if line[1:2].islower():
+            line = line[0].lower() + line[1:]
+    return line
+
+
+def split_top_level(text):
+    """Разделить по запятым и «;», не трогая запятые в скобках и в числах («1,5 л»)."""
+    items, depth, cur = [], 0, ""
+    for i, ch in enumerate(text):
+        if ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth = max(0, depth - 1)
+        is_decimal = ch == "," and i and text[i - 1].isdigit() and text[i + 1:i + 2].isdigit()
+        if ch in ",;" and depth == 0 and not is_decimal:
+            items.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    items.append(cur)
+    return [x.strip() for x in items if x.strip(" .")]
+
+
+def expand_ingredient(line):
+    """Разложить «сборную» строку на отдельные ингредиенты.
+
+    «Кабачок: 200 г, брокколи: 150 г» → два ингредиента;
+    «Начинка: масло 30 г, сахар 45 г» → подзаголовок «## Начинка» и ингредиенты.
+    """
+    line = " ".join(line.split())
+    parts = split_top_level(line)
+    if line.count(":") >= 2 and len(parts) >= 2 and sum(":" in p for p in parts) >= 2:
+        return [normalize_ingredient(p) for p in parts]
+    m = ING_COLON_RE.match(line)
+    if m and not QTY_START_RE.match(m.group(2)):
+        right = split_top_level(m.group(2))
+        if len(right) >= 2 and sum(bool(re.search(r"\d", p)) for p in right) >= 2:
+            label = m.group(1).strip()
+            return ["## " + label[0].upper() + label[1:]] + [normalize_ingredient(p) for p in right]
+    return [normalize_ingredient(line)]
 
 
 def parse_recipe_text(text):
@@ -128,7 +185,7 @@ def parse_recipe_text(text):
                 continue
 
         if section == "ingredients":
-            recipe["ingredients"].append(BULLET_RE.sub("", line))
+            recipe["ingredients"].extend(expand_ingredient(BULLET_RE.sub("", line)))
         elif section == "steps":
             step = NUMBER_RE.sub("", BULLET_RE.sub("", line))
             if step:
@@ -163,7 +220,7 @@ CATEGORY_KEYWORDS = {
     "Супы": ["суп", "борщ", "щи", "солянк", "уха", "бульон", "рассольник", "окрошк", "гаспачо", "харчо", "крем-суп"],
     "Салаты": ["салат", "винегрет", "оливье", "цезарь", "мимоза", "шуба"],
     "Закуски": ["закуск", "брускетт", "паштет", "хумус", "тартар", "рулетики", "канапе", "икра из"],
-    "Выпечка": ["пирог", "пирож", "хлеб", "булоч", "кекс", "маффин", "печень", "ватрушк", "круассан", "пицц", "шарлотк", "тесто"],
+    "Выпечка": ["выпечк", "cookie", "пирог", "пирож", "хлеб", "булоч", "кекс", "маффин", "печень", "ватрушк", "круассан", "пицц", "шарлотк", "тесто"],
     "Десерты": ["торт", "десерт", "мусс", "чизкейк", "тирамису", "пудинг", "мороженое", "панакот", "желе", "крем"],
     "Напитки": ["глинтвейн", "компот", "морс", "лимонад", "смузи", "коктейль", "чай", "кофе", "какао", "напиток", "сбитень"],
     "Гарниры": ["гарнир", "пюре", "рис ", "гречк", "булгур", "киноа", "запечённый картоф", "запеченный картоф"],

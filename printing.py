@@ -1,6 +1,5 @@
 """Подготовка книги к печати: выбор страниц и формат листа."""
 import io
-import math
 import re
 
 from pypdf import PdfReader, PdfWriter, Transformation, PageObject

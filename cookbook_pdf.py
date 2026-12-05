@@ -62,7 +62,10 @@ def _register_fonts():
 def _clean(text):
     """Экранировать текст для Paragraph и заменить символы, которых нет в шрифтах."""
     text = (text or "").replace("½", "1/2").replace("¼", "1/4").replace("¾", "3/4")
-    text = text.replace("⅓", "1/3").replace("⅔", "2/3")
+    text = text.replace("⅓", "1/3").replace("⅔", "2/3").replace("×", "x")
+    _register_fonts()
+    known = pdfmetrics.getFont("Body").face.charWidths
+    text = "".join(ch for ch in text if ord(ch) in known or ch in "\n\t")
     return escape(text).replace("\n", "<br/>")
 
 
@@ -881,14 +884,15 @@ def _tag_index_flowables(recipes, pages, width, registry):
         return []
     out = [PageBreak(), Marker("__index__", None, registry),
            SectionHeading("Указатель по тегам", "tag-index", size=34, mark=BLUE), Spacer(1, 8)]
-    style_tag = ParagraphStyle("ti", fontName="HandBold", fontSize=17, leading=20, textColor=BLUE, spaceBefore=6)
+    style = ParagraphStyle("ti", fontName="Body", fontSize=10, leading=13.5, textColor=INK,
+                           spaceBefore=3, spaceAfter=3)
+    hexes = ["#3D8BD9", "#5DAE4B", "#F0688E", "#F7902A"]
     for i, t in enumerate(sorted(by_tag)):
-        style = ParagraphStyle(f"ti{i}", parent=style_tag, textColor=TAG_COLORS[i % len(TAG_COLORS)])
-        block = [Paragraph("#" + _clean(t), style)]
-        block += [TocLine(r.get("title") or "Без названия", pages.get(r["id"], 0), width)
-                  for r in sorted(by_tag[t], key=lambda r: (r.get("title") or "").lower())]
-        out.append(KeepTogether(block[:3]))
-        out += block[3:]
+        items = [f"{_clean(r.get('title') or 'Без названия')}&nbsp;<font color='#5E5E5E'>{pages.get(r['id'], '')}</font>"
+                 for r in sorted(by_tag[t], key=lambda r: (r.get("title") or "").lower())]
+        head = (f"<font name='HandBold' size='15' color='{hexes[i % len(hexes)]}'>#{_clean(t)}</font>"
+                f"&nbsp;&nbsp;")
+        out.append(Paragraph(head + " · ".join(items), style))
     return out
 
 

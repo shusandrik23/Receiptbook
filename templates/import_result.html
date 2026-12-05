@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Добавлено рецептов: {{ added }}</h1>
+{% set skipped = results|selectattr("skipped")|list|length %}
+{% set failed = results|rejectattr("recipe")|rejectattr("skipped")|list|length %}
+{% if skipped or failed %}<p class="hand">{% if skipped %}Пропущено как дубли: {{ skipped }}. {% endif %}{% if failed %}Не удалось разобрать: {{ failed }}.{% endif %}</p>{% endif %}
 <div class="card">
   {% for r in results %}
     <div class="recipe-row">
@@ -13,10 +16,10 @@
         </div>
         <a class="btn small" href="{{ url_for('edit', rid=r.recipe.id) }}">Проверить</a>
       {% else %}
-        <span class="err" style="font-size:22px">✗</span>
+        <span class="{{ 'meta' if r.skipped else 'err' }}" style="font-size:22px">{{ '–' if r.skipped else '✗' }}</span>
         <div class="name">
           <span>{{ r.source }}</span>
-          <div class="meta err">{{ r.error }}</div>
+          <div class="meta {{ '' if r.skipped else 'err' }}">{{ r.error }}</div>
         </div>
       {% endif %}
     </div>

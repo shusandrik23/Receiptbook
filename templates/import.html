@@ -28,6 +28,7 @@
   <div class="or">— или —</div>
   <label for="textfile">Текстовый файл (.txt)</label>
   <input type="file" id="textfile" name="textfile" accept=".txt,.md,text/plain">
+  <p class="hint">PDF-сборник с рецептами загружайте во вкладке <a href="{{ url_for('import_many') }}">«Сразу много»</a>.</p>
 
   <div class="or">— или —</div>
   <label for="photo">Фото рецепта</label>
@@ -47,9 +48,9 @@
 {% else %}
 <form class="card" method="post" action="{{ url_for('import_many') }}" enctype="multipart/form-data">
   <label for="files">Файлы с рецептами</label>
-  <input type="file" id="files" name="files" multiple accept=".txt,.md,text/plain{% if ai_available %},image/*{% endif %}">
+  <input type="file" id="files" name="files" multiple accept=".txt,.md,.pdf,text/plain,application/pdf{% if ai_available %},image/*{% endif %}">
   <p class="hint">Выберите сразу несколько файлов (Ctrl/⌘ + клик или выделите мышкой).
-    Каждый .txt может содержать один или несколько рецептов{% if ai_available %}, каждое фото — один рецепт{% endif %}.</p>
+    <b>PDF-сборник</b> или .txt могут содержать сколько угодно рецептов{% if ai_available %}, каждое фото — один рецепт{% endif %}.</p>
 
   <div class="or">— или / и —</div>
   <label for="text">Вставьте несколько рецептов подряд</label>
@@ -78,6 +79,7 @@
   {% else %}
     <p class="hint">Фото в массовой загрузке распознаются через Claude API — сейчас оно не настроено (см. README). Текстовые файлы работают и без него.</p>
   {% endif %}
+  <label class="check"><input type="checkbox" name="skip_dupes" value="1" checked> пропускать рецепты, которые уже есть в книге (по названию)</label>
   <p class="hint">Рецепты сразу сохранятся в книгу — потом любой можно открыть и поправить.</p>
   <div class="actions" style="margin-top:18px">
     <button class="btn primary" type="submit" onclick="this.textContent='Загружаю…'">Загрузить всё</button>

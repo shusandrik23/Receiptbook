@@ -14,6 +14,7 @@ from PIL import Image, ImageOps
 
 import cookbook_pdf
 import parser as text_parser
+import pdf_import
 import printing
 import recognize
 import storage
@@ -188,7 +189,8 @@ def import_many():
     keep_photo = bool(request.form.get("keep_photo"))
     extra_tags = storage.normalize_tags(request.form.get("tags"))
     known = _known_tags()
-    texts, photos, results = [], [], []
+    skip_dupes = bool(request.form.get("skip_dupes"))
+    texts, photos, ready, results = [], [], [], []
 
     if (request.form.get("text") or "").strip():
         texts += [("вставленный текст", t) for t in text_parser.split_recipes(request.form["text"])]
@@ -204,10 +206,20 @@ def import_many():
         elif fs.filename.lower().endswith((".txt", ".md", ".text")):
             parts = text_parser.split_recipes(_read_text_file(fs))
             texts += [(fs.filename, t) for t in parts]
+        elif fs.filename.lower().endswith(".pdf"):
+            try:
+                found = pdf_import.parse_pdf(fs.read(), storage.CATEGORIES)
+            except pdf_import.PdfImportError as e:
+                results.append({"source": fs.filename, "error": str(e)})
+                continue
+            if not found:
+                results.append({"source": fs.filename, "error": "В PDF не нашлось рецептов (нет разделов «Ингредиенты»). "
+                                "Если это скан, загрузите страницы как фото."})
+            ready += [(fs.filename, r) for r in found]
         else:
-            results.append({"source": fs.filename, "error": "Этот тип файла не поддерживается (нужен .txt или фото)."})
+            results.append({"source": fs.filename, "error": "Этот тип файла не поддерживается (нужен .txt, .pdf или фото)."})
 
-    if not texts and not photos and not results:
+    if not texts and not photos and not ready and not results:
         flash("Вставьте текст с рецептами или выберите файлы.")
         return render_template("import.html", mode="many")
 
@@ -229,12 +241,18 @@ def import_many():
             storage.remove_image(name)
         return src, name, r
 
-    jobs = [(from_text, t) for t in texts] + [(from_photo, p) for p in photos]
+    def from_ready(item):
+        return item[0], None, item[1]
+
+    jobs = [(from_ready, r) for r in ready] + [(from_text, t) for t in texts]
     if photos and not recognize.available():
         for src, name, _ in photos:
             storage.remove_image(name)
             results.append({"source": src, "error": "Распознавание фото не настроено (см. README)."})
-        jobs = [(from_text, t) for t in texts]
+    else:
+        jobs += [(from_photo, p) for p in photos]
+
+    existing = {(r.get("title") or "").strip().casefold() for r in storage.list_recipes()}
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         futures = [(item, pool.submit(fn, item)) for fn, item in jobs]
@@ -251,6 +269,14 @@ def import_many():
             if not recipe.get("ingredients") and not recipe.get("steps"):
                 results.append({"source": src, "error": f"«{recipe['title']}»: не нашлось ни ингредиентов, ни шагов."})
                 continue
+            key = recipe["title"].strip().casefold()
+            if skip_dupes and key in existing:
+                if recipe.get("image"):
+                    storage.remove_image(recipe["image"])
+                results.append({"source": src, "skipped": True,
+                                "error": f"«{recipe['title']}» уже есть в книге — пропущен."})
+                continue
+            existing.add(key)
             recipe.pop("id", None)
             recipe["tags"] = storage.normalize_tags(list(recipe.get("tags") or []) + extra_tags)
             saved = storage.upsert_recipe(recipe)
